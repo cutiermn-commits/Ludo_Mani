@@ -289,3 +289,35 @@ Format: ID · date · decision · why · alternatives · status. Claude Code add
   - the nested clipping and turning views on Android (they work in the browser)
   - the native picker's sizes for camera photos without the crop step
 - **Privacy:** no new data leaves the device. The photo's pose now also keeps two arm points (elbow or wrist), next to the six existing points; they stay on the device. This widens the existing open legal question (D-064) on whether pose points are biometric data.
+
+## D-069 — Full-screen fitting room, and an AI helper on Groq (test period) (2026-11-22/23)
+- **Owner feedback after her test:** clothes on the avatar "very basic and doesn't work often", on her photo "not at all", the mirror is too small; "need proper AI".
+- **Research (vendor docs, 2026-11-22):**
+  - Photo-realistic try-on needs a cloud image model (Google Vertex AI Virtual Try-On, FASHN, or Alibaba's Qwen-Image-Edit). None runs on a phone.
+  - **Groq** hosts Qwen **vision** models that look at images. It offers no image generation, so it cannot redraw her photo.
+- **Owner decisions:**
+  - Cloud AI, testing first, with a parent switch.
+  - Layout: a full-screen mirror with a clothes drawer.
+  - Service: Groq.
+- **Measured before building (live Groq API, `qwen/qwen3.8-27b`, synthetic test photos):**
+  - **Type naming** is usable: in the live browser test it named T-shirt, dress and hoodie correctly, called jeans "trousers", and couldn't tell a skirt.
+  - **Point finding** is not usable for fitting. Shoulder and waistband errors were 27–126 % of their width, against about 8 % for the app's own measuring (D-068). It often turned sideways clothes the wrong way.
+  - **Body points** on the imaginary people were 70–180 % off.
+  - **Free tier:** 7,000 input tokens per minute. One photo is about 2,100 tokens, so about 3 photos a minute (seen as an HTTP 429).
+- **Decision:**
+  - **Fitting room (`src/app/(tabs)/index.tsx`):** her avatar or photo fills the space between the top bar and a bottom drawer. The drawer has type tabs, her tiles, ➕ (to Wardrobe) and "Clear my outfit". Fine-tuning opens a small panel only when asked. The Mirror/rail component is removed.
+  - **AI helper:**
+    - **Switched on by a parent** in Grown-up settings, with their own Groq key. The key stays on the device under `wb:secret:groq`, outside the app data: never exported, and removed by "Delete everything".
+    - **Off by default.**
+    - **Only the clothes photo is sent:** after a new clothes photo, a 512 px JPEG without metadata goes to Qwen, which suggests the type. Her choice always wins. A person in the photo triggers a tip.
+    - **Her own photo is never sent;** a test checks that only the item editor calls the AI.
+    - **Network:** a separate `AI_HOSTS = ['api.groq.com']` with `safePostJson` (https, allowlist, no cookies or referrer). Weather requests are unchanged and carry no headers.
+    - **Groq answers browsers too:** CORS headers allow it (VERIFIED), so the web app works.
+  - **Fitting** stays on the device (D-068), because the measurements show it is far more accurate than the model.
+- **Not done, and why:** a photo-realistic try-on of her photo. Groq can't generate images. It would need Google Vertex AI, FASHN or Alibaba Qwen-Image-Edit, each with its own account, cost and a legal review for a child's photo.
+- **Release:** BLOCKER (D-069) added to the release checklist, with a test. The AI helper must be removed from a store build, or reviewed legally and moved behind a small server.
+- **NOT VERIFIED:**
+  - Groq's data location and retention for API images
+  - its terms on images of children's clothing
+  - type accuracy on real photos
+  - the fitting room on a phone (checked in the browser at phone size)

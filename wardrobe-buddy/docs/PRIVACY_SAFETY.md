@@ -13,7 +13,7 @@
 
 ## 2. Product rules
 1. **No accounts, email, real name, birthdate, GPS or contacts.**
-2. **Network:** only the weather + geocoding endpoints. No other host, ever. Enforce this with a test that scans the bundle and dependencies for analytics/ads SDKs, and with a single fetch wrapper that has a host allowlist.
+2. **Network:** only the weather + geocoding endpoints. No other host, ever. **Exception (owner, D-069, test period):** when a parent switches on the AI helper and enters their own Groq key, clothing photos (only those, never her photo) are sent to api.groq.com to guess the garment type. Off by default; a release BLOCKER until legal review (RELEASE_CHECKLIST). Enforce this with a test that scans the bundle and dependencies for analytics/ads SDKs, and with a single fetch wrapper that has a host allowlist.
 3. **Photos:** stay in the app sandbox. Selfie and diary photos get face blur ON by default. **Exception (owner, D-063):** during the owner's test period the full-body try-on photo is stored unblurred; deciding the release rule is a release BLOCKER (RELEASE_CHECKLIST). Clothing photos: tell her (once, friendly) "Take photos of clothes only".
 4. **Permissions:** ask for camera/photos only when she taps "add photo", with a kid-friendly explanation first. Location permission is not used in v1 (she searches for her city instead).
 5. **Parental gate** (adult-level task, e.g. a multi-digit maths question, never "tap here") before: settings, the about/legal links, export, delete-all, changing the city.

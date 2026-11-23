@@ -2,6 +2,7 @@ import { AppState as RNAppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { deviceStorage } from '@/data/kv';
+import { aiKey } from '@/services/ai/keyStore';
 import { createRepository, emptyAppData, type AppData } from '@/data/repository';
 import type { City, ClothingItem, DiaryPhoto, Locale, Mood, Outfit, Profile, Rating, WeatherDay } from '@/domain/types';
 import { applyRating, initialLearning, pruneLearning } from '@/engine';
@@ -218,6 +219,7 @@ export function AppProvider({
         requestSeq.current += 1; // ignore any weather reply still in flight
         ref.current = { ...ref.current, ...emptyAppData() };
         await repo.deleteAll();
+        await aiKey.clear();
         await photos.removeAll();
         await photos.purgeCaches();
         setState((s) => ({ ...s, ...emptyAppData(), mood: undefined, manualToday: null, weatherStatus: 'idle' }));

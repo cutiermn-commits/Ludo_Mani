@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Switch } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Switch, TextInput } from 'react-native';
 
 import { useApp } from '@/features/app/AppState';
 import { ParentalGate } from '@/features/parent/ParentalGate';
 import { CitySearch } from '@/features/weather/CitySearch';
+import { aiKey } from '@/services/ai/keyStore';
 import { Button, Card, Row, Screen, Section, T } from '@/ui/components';
+import { useTheme } from '@/ui/useTheme';
 
 /** Parent area. Everything here sits behind the gate (PRIVACY_SAFETY §2.5); the gate resets every visit. */
 export default function Parent() {
@@ -14,6 +16,12 @@ export default function Parent() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const c = useTheme();
+  const [hasKey, setHasKey] = useState(false);
+  const [keyDraft, setKeyDraft] = useState('');
+  useEffect(() => {
+    void aiKey.get().then((k) => setHasKey(!!k));
+  }, []);
 
   if (!open) {
     return (
@@ -60,6 +68,56 @@ export default function Parent() {
           <CitySearch value={profile.city} onPick={(city) => updateProfile({ city })} consented />
         </Section>
       )}
+
+      <Section title={t('ai.title')}>
+        <Card>
+          <T>{t('ai.body')}</T>
+          <T variant="small" muted>
+            {t('ai.sent')}
+          </T>
+          {hasKey ? (
+            <>
+              <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
+                <T>{t('ai.switch')}</T>
+                <Switch accessibilityLabel={t('ai.switch')} value={!!profile?.aiHelper} onValueChange={(v) => updateProfile({ aiHelper: v })} />
+              </Row>
+              <Button
+                kind="secondary"
+                label={t('ai.removeKey')}
+                onPress={async () => {
+                  await aiKey.clear();
+                  await updateProfile({ aiHelper: false });
+                  setHasKey(false);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <TextInput
+                accessibilityLabel={t('ai.keyLabel')}
+                placeholder={t('ai.keyLabel')}
+                placeholderTextColor={c.textMuted}
+                value={keyDraft}
+                onChangeText={setKeyDraft}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{ minHeight: 48, borderWidth: 1.5, borderColor: c.border, borderRadius: 12, paddingHorizontal: 12, color: c.text, backgroundColor: c.surface }}
+              />
+              <Button
+                label={t('ai.saveKey')}
+                disabled={keyDraft.trim().length < 20}
+                onPress={async () => {
+                  await aiKey.set(keyDraft);
+                  setKeyDraft('');
+                  setHasKey(true);
+                  await updateProfile({ aiHelper: true });
+                }}
+              />
+            </>
+          )}
+        </Card>
+      </Section>
 
       <Section title={t('parent.data')}>
         <Card>

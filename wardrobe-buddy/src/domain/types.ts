@@ -200,6 +200,8 @@ export interface Profile {
   /** Shoulders, hips and feet in the photo: found on the device (D-064) or tapped by her. */
   photoPose?: BodyPose;
   photoPoseSource?: 'auto' | 'manual';
+  /** Parent switched on the AI helper (D-069, test period): clothing photos go to Groq to guess their type. Off by default. */
+  aiHelper?: boolean;
 }
 
 export interface City {

@@ -10,6 +10,8 @@ import { draftsToDiscard } from '@/features/wardrobe/drafts';
 import { ItemTile, itemIcon } from '@/features/wardrobe/visuals';
 import type { TKey } from '@/i18n';
 import { needsShape } from '@/domain/fit/garmentShape';
+import { guessGarment } from '@/services/ai/groq';
+import { aiKey } from '@/services/ai/keyStore';
 import { makeCutout, pickClothes, processPhoto, readGarmentPhoto } from '@/services/photos/capture';
 import { Button, Card, Chip, Row, Screen, T } from '@/ui/components';
 import { space } from '@/ui/theme';
@@ -25,7 +27,7 @@ const TYPES: { sub: Subcategory; category: Category }[] = WEARABLE.flatMap((cate
  */
 export default function ItemEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, items, upsertItem, deleteItem, photos } = useApp();
+  const { t, items, upsertItem, deleteItem, photos, profile } = useApp();
   const action = usePhotoAction();
   /** Photos made during this edit. On save all but the kept ones are deleted; on leaving without saving, all are. */
   const drafts = useRef<string[]>([]);
@@ -54,6 +56,27 @@ export default function ItemEditor() {
   const set = (p: Partial<ClothingItem>) => setItem((x) => ({ ...x, ...p }));
 
   const [turning, setTurning] = useState(false);
+  /** The AI helper's answer for the latest photo (D-069). */
+  const [ai, setAi] = useState<{ state: 'asking' | 'guessed' | 'none' | 'busy' | 'key'; type?: string; person?: boolean } | null>(null);
+  /** She picked a type herself: the AI never overrides her choice. */
+  const typeTouched = useRef(false);
+  const photoSeq = useRef(0);
+
+  const askAi = async (photoUri: string) => {
+    if (!profile?.aiHelper) return;
+    const key = await aiKey.get();
+    if (!key) return;
+    const seq = photoSeq.current;
+    setAi({ state: 'asking' });
+    const r = await guessGarment(photoUri, key, photos);
+    if (seq !== photoSeq.current) return; // a newer photo was taken meanwhile
+    if (!r.ok) return setAi({ state: r.reason === 'failed' ? 'none' : r.reason });
+    const g = r.guess;
+    if (g.sub && g.category) {
+      if (!typeTouched.current) setItem((x) => ({ ...x, subcategory: g.sub, category: g.category! }));
+      setAi({ state: 'guessed', type: t(`sub.${g.sub}` as TKey), person: g.person });
+    } else setAi({ state: 'none', person: g.person });
+  };
 
   /** Her "turn" button: a quarter turn clockwise, and from then on her way up is kept. */
   const turn = async () => {
@@ -113,6 +136,8 @@ export default function ItemEditor() {
         setCutout(cutoutUri ? 'ok' : 'failed');
         // A new photo is a new garment shape: her old position tweaks no longer apply.
         setItem((x) => ({ ...x, photoUri, cutoutUri, cutoutAspect, colors, fit: undefined, shape: undefined, turnedByHand: undefined }));
+        photoSeq.current += 1;
+        void askAi(photoUri);
       },
     );
 
@@ -168,9 +193,31 @@ export default function ItemEditor() {
 
       <Card>
         <T variant="heading">{t('item.step2')}</T>
+        {ai && (
+          <T variant="small" muted={ai.state !== 'guessed'}>
+            {ai.state === 'asking'
+              ? t('ai.guessing')
+              : ai.state === 'guessed'
+                ? t('ai.guessed', { type: ai.type ?? '' })
+                : ai.state === 'busy'
+                  ? t('ai.busy')
+                  : ai.state === 'key'
+                    ? t('ai.keyProblem')
+                    : t('ai.noGuess')}
+          </T>
+        )}
+        {ai?.person && (
+          <T variant="small" muted>
+            {t('ai.person')}
+          </T>
+        )}
         <Row wrap>
           {TYPES.map(({ sub, category }) => (
-            <Chip key={sub} icon={itemIcon({ category, subcategory: sub })} label={t(`sub.${sub}` as TKey)} selected={item.subcategory === sub} onPress={() => set({ subcategory: sub, category })} />
+            <Chip key={sub} icon={itemIcon({ category, subcategory: sub })} label={t(`sub.${sub}` as TKey)} selected={item.subcategory === sub} onPress={() => {
+                typeTouched.current = true;
+                set({ subcategory: sub, category });
+              }}
+            />
           ))}
         </Row>
         <Row wrap>

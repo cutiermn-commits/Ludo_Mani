@@ -33,4 +33,9 @@ describe('release gates', () => {
     const app = read('app.json');
     expect(app).not.toMatch(/face is blurred/i);
   });
+  it('while the AI helper can send clothing photos to Groq (D-069), the release blocker stays open and it is off by default', () => {
+    expect(read('docs/RELEASE_CHECKLIST.md')).toMatch(/BLOCKER \(D-069\)/);
+    expect(read('src/domain/types.ts')).toMatch(/aiHelper\?: boolean;/);
+    expect(read('src/data/repository.ts')).not.toMatch(/aiHelper:\s*true/);
+  });
 });
